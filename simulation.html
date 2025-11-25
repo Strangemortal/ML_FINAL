@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Disease Spread Simulation - Graph-based Disease Dynamics ML</title>
+    <style>
+        :root {
+            --color-background: #fcfcf9;
+            --color-surface: #fffffe;
+            --color-text: #13343b;
+            --color-text-secondary: #626c71;
+            --color-primary: #21808d;
+            --color-primary-hover: #1d7480;
+            --color-border: rgba(94, 82, 64, 0.2);
+            --color-success: #21808d;
+            --color-error: #c0152f;
+            --color-warning: #a84b2f;
+            --radius-base: 8px;
+            --radius-lg: 12px;
+            --space-8: 8px;
+            --space-12: 12px;
+            --space-16: 16px;
+            --space-20: 20px;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --color-background: #1f2121;
+                --color-surface: #262828;
+                --color-text: #f5f5f5;
+                --color-text-secondary: rgba(167, 169, 169, 0.7);
+                --color-primary: #32b8c6;
+                --color-primary-hover: #2da6b2;
+                --color-border: rgba(119, 124, 124, 0.3);
+            }
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--color-background);
+            color: var(--color-text);
+            padding: var(--space-20);
+            line-height: 1.6;
+        }
+
+        .container { max-width: 1400px; margin: 0 auto; }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: var(--space-20);
+        }
+
+        h1 { font-size: 28px; color: var(--color-text); }
+
+        .back-btn {
+            text-decoration: none;
+            color: var(--color-primary);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .controls {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+            margin-bottom: var(--space-20);
+        }
+
+        .control-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: var(--space-16);
+            margin-bottom: var(--space-16);
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: var(--space-8); }
+
+        label { font-size: 13px; font-weight: 500; color: var(--color-text); }
+
+        input, select, button {
+            padding: var(--space-8) var(--space-12);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-base);
+            background: var(--color-surface);
+            color: var(--color-text);
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        button {
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        button:hover { background: var(--color-primary-hover); }
+        
+        button.stop-btn { background: var(--color-error); }
+        button.reset-btn { background: var(--color-text-secondary); }
+
+        .simulation-container {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: var(--space-20);
+            margin-bottom: var(--space-20);
+        }
+
+        .canvas-wrapper {
+            background: var(--color-surface);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+            position: relative;
+            overflow: hidden;
+            height: 500px;
+        }
+
+        canvas { width: 100%; height: 100%; display: block; }
+
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-20);
+        }
+
+        .stats-card {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        .stat-val { font-weight: 600; }
+
+        .legend {
+            margin-top: var(--space-16);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+        .dot.susceptible { background: #21808d; }
+        .dot.exposed { background: #f59e0b; }
+        .dot.infectious { background: #c0152f; }
+        .dot.recovered { background: #626c71; }
+
+        .chart-section {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+            margin-bottom: var(--space-20);
+            position: relative;
+        }
+
+        .data-table-container {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 8px;
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        th {
+            position: sticky;
+            top: 0;
+            background: var(--color-surface);
+            font-weight: 600;
+        }
+
+        .chart-legend {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 8px;
+            border-radius: 4px;
+            border: 1px solid var(--color-border);
+            font-size: 12px;
+        }
+
+        @media (max-width: 1024px) {
+            .simulation-container { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎮 Live Disease Spread Simulation</h1>
+            <a href="dashboard.html" class="back-btn">← Back to Dashboard</a>
+        </div>
+        
+        <div class="controls">
+            <div class="control-group">
+                <div class="form-group">
+                    <label for="simMode">Simulation Mode</label>
+                    <select id="simMode">
+                        <option value="single" selected>🏳️ Single Country (Spatial Grid)</option>
+                        <option value="network">🌐 Global Network (Inter-Country)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="sourceCountry">Target Country</label>
+                    <select id="sourceCountry">
+                        <option value="random">🎲 Random</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="paramR0">Basic Reproduction (R₀)</label>
+                    <input type="range" id="paramR0" min="0.5" max="10.0" step="0.1" value="2.5">
+                    <div class="param-val" id="valR0">2.5</div>
+                </div>
+                <div class="form-group">
+                    <label for="paramInfPeriod">Infectious Period (Days)</label>
+                    <input type="range" id="paramInfPeriod" min="1" max="30" step="1" value="10">
+                    <div class="param-val" id="valInfPeriod">10</div>
+                </div>
+                <div class="form-group">
+                    <label for="paramLatPeriod">Latent Period (Days)</label>
+                    <input type="range" id="paramLatPeriod" min="0" max="20" step="1" value="5">
+                    <div class="param-val" id="valLatPeriod">5</div>
+                </div>
+                <div class="form-group" style="flex-direction: row; align-items: flex-end; gap: 8px;">
+                    <button id="startBtn">▶ Start</button>
+                    <button id="stopBtn" class="stop-btn" disabled>⏸ Pause</button>
+                    <button id="resetBtn" class="reset-btn">↺ Reset</button>
+                </div>
+                <div class="form-group">
+                    <label style="color: var(--color-primary); font-weight: bold;">🖱️ Click on map to infect!</label>
+                </div>
+            </div>
+        </div>
+
+        <div class="simulation-container">
+            <div class="canvas-wrapper">
+                <canvas id="simCanvas"></canvas>
+            </div>
+            
+            <div class="sidebar">
+                <div class="stats-card">
+                    <h3>Live Statistics</h3>
+                    <div style="margin-top: 12px;">
+                        <div class="stat-row">
+                            <span>Day:</span>
+                            <span class="stat-val" id="dayVal">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>Susceptible:</span>
+                            <span class="stat-val" style="color: var(--color-primary);" id="susVal">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>Exposed:</span>
+                            <span class="stat-val" style="color: #f59e0b;" id="expVal">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>Infectious:</span>
+                            <span class="stat-val" style="color: var(--color-error);" id="infVal">0</span>
+                        </div>
+                        <div class="stat-row">
+                            <span>Recovered:</span>
+                            <span class="stat-val" style="color: var(--color-text-secondary);" id="recCountVal">0</span>
+                        </div>
+                    </div>
+                    
+                    <div class="legend">
+                        <div class="legend-item"><div class="dot susceptible"></div> Susceptible</div>
+                        <div class="legend-item"><div class="dot exposed"></div> Exposed</div>
+                        <div class="legend-item"><div class="dot infectious"></div> Infectious</div>
+                        <div class="legend-item"><div class="dot recovered"></div> Recovered</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3>📈 Live Spread Graph</h3>
+                <button id="exportGraphBtn" style="padding: 6px 12px; font-size: 13px; display: flex; align-items: center; gap: 6px;">
+                    📷 Save Graph
+                </button>
+            </div>
+            <div class="chart-legend">
+                <div class="legend-item"><div class="dot susceptible"></div> S</div>
+                <div class="legend-item"><div class="dot exposed"></div> E</div>
+                <div class="legend-item"><div class="dot infectious"></div> I</div>
+                <div class="legend-item"><div class="dot recovered"></div> R</div>
+            </div>
+            <canvas id="chartCanvas" height="300"></canvas>
+        </div>
+
+        <div class="data-table-container">
+            <h3>📅 Day-by-Day Statistics</h3>
+            <table id="statsTable">
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Susceptible</th>
+                        <th>Exposed</th>
+                        <th>Infectious</th>
+                        <th>Recovered</th>
+                        <th>New Cases</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Rows added dynamically -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // --- Data & State ---
+        let rawData = [];
+        let densityData = [];
+        let nodes = []; 
+        let edges = []; 
+        
+        // Single Country Spatial Grid State
+        let grid = [];
+        const GRID_SIZE = 100; // Higher resolution for density map
+        
+        let history = []; 
+        let animationId = null;
+        let isRunning = false;
+        let day = 0;
+        let mode = 'single'; 
+        
+        // SEIR Parameters
+        let R0 = 2.5;
+        let INF_PERIOD = 10; // Days
+        let LAT_PERIOD = 5;  // Days
+        
+        // Derived Rates (per step/day)
+        // beta = R0 * gamma
+        // gamma = 1 / INF_PERIOD
+        // sigma = 1 / LAT_PERIOD
+        
+        // Canvas
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const chartCanvas = document.getElementById('chartCanvas');
+        const chartCtx = chartCanvas.getContext('2d');
+        let width, height;
+
+        // --- Initialization ---
+        async function init() {
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Interaction
+            canvas.addEventListener('mousedown', handleCanvasClick);
+            
+            await loadData();
+            
+            // Controls
+            document.getElementById('simMode').addEventListener('change', (e) => {
+                mode = e.target.value;
+                resetSimulation();
+            });
+            
+            const updateParams = () => {
+                R0 = parseFloat(document.getElementById('paramR0').value);
+                INF_PERIOD = parseFloat(document.getElementById('paramInfPeriod').value);
+                LAT_PERIOD = parseFloat(document.getElementById('paramLatPeriod').value);
+                
+                document.getElementById('valR0').textContent = R0;
+                document.getElementById('valInfPeriod').textContent = INF_PERIOD;
+                document.getElementById('valLatPeriod').textContent = LAT_PERIOD;
+            };
+            
+            document.getElementById('paramR0').addEventListener('input', updateParams);
+            document.getElementById('paramInfPeriod').addEventListener('input', updateParams);
+            document.getElementById('paramLatPeriod').addEventListener('input', updateParams);
+            
+            document.getElementById('startBtn').addEventListener('click', startSimulation);
+            document.getElementById('stopBtn').addEventListener('click', stopSimulation);
+            document.getElementById('resetBtn').addEventListener('click', resetSimulation);
+            
+            document.getElementById('exportGraphBtn').addEventListener('click', () => {
+                const link = document.createElement('a');
+                link.download = `disease_spread_graph_day_${day}.png`;
+                
+                // Create temp canvas to add white background
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = chartCanvas.width;
+                tempCanvas.height = chartCanvas.height;
+                const tCtx = tempCanvas.getContext('2d');
+                
+                // Fill white background
+                tCtx.fillStyle = '#ffffff';
+                tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+                
+                // Draw chart
+                tCtx.drawImage(chartCanvas, 0, 0);
+                
+                link.href = tempCanvas.toDataURL();
+                link.click();
+            });
+            
+            draw();
+            drawChart();
+        }
+
+        function resizeCanvas() {
+            const wrapper = canvas.parentElement;
+            width = wrapper.clientWidth;
+            height = wrapper.clientHeight;
+            canvas.width = width;
+            canvas.height = height;
+            
+            chartCanvas.width = chartCanvas.parentElement.clientWidth;
+            
+            if (nodes.length > 0) draw();
+        }
+
+        async function loadData() {
+            try {
+                let response;
+                try {
+                    response = await fetch('data/compact.csv');
+                    if (!response.ok) throw new Error('Local file not found');
+                } catch (e) {
+                    response = await fetch('https://catalog.ourworldindata.org/garden/covid/latest/compact/compact.csv');
+                }
+                
+                const text = await response.text();
+                rawData = parseCSV(text);
+                
+                // Load density.csv for India simulation
+                try {
+                    const responseDensity = await fetch('data/density.csv');
+                    if (responseDensity.ok) {
+                        const textDensity = await responseDensity.text();
+                        densityData = parseDensityCSV(textDensity);
+                        console.log(`Loaded ${densityData.length} density points.`);
+                    }
+                } catch (e) {
+                    console.warn("Could not load density.csv");
+                }
+
+                const latestDate = "2021-12-01"; 
+                // Global Data: Filter for valid rows on latest date
+                const dateData = rawData.filter(row => row.date === latestDate && row.total_cases && row.country);
+                
+                // Sort by cases to get top countries for network
+                dateData.sort((a, b) => (parseFloat(b.total_cases) || 0) - (parseFloat(a.total_cases) || 0));
+                const topCountries = dateData.slice(0, 50); 
+                
+                buildGraph(topCountries);
+                populateCountrySelect(topCountries);
+                
+                // Initialize grid immediately so map is visible
+                initGrid();
+                draw();
+                
+            } catch (e) {
+                console.error("Error loading data: " + e.message);
+            }
+        }
+
+        function parseDensityCSV(text) {
+            const lines = text.trim().split('\n');
+            const data = [];
+            // Skip header
+            for (let i = 1; i < lines.length; i++) {
+                const parts = lines[i].split(',');
+                if (parts.length >= 3) {
+                    data.push({
+                        x: parseFloat(parts[0]), // Longitude
+                        y: parseFloat(parts[1]), // Latitude
+                        z: parseFloat(parts[2])  // Density
+                    });
+                }
+            }
+            return data;
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            return lines.slice(1).map(line => {
+                const values = line.split(',');
+                const obj = {};
+                headers.forEach((header, i) => obj[header] = values[i]?.trim() || '');
+                return obj;
+            });
+        }
+
+        function buildGraph(data) {
+            const features = data.map(d => [
+                parseFloat(d.total_cases_per_million) || 0,
+                parseFloat(d.total_deaths_per_million) || 0
+            ]);
+            
+            const max0 = Math.max(...features.map(f => f[0])) || 1;
+            const max1 = Math.max(...features.map(f => f[1])) || 1;
+            const normFeatures = features.map(f => [f[0]/max0, f[1]/max1]);
+
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) / 2 - 50;
+
+            nodes = data.map((d, i) => {
+                const angle = (i / data.length) * 2 * Math.PI;
+                return {
+                    id: i,
+                    country: d.country,
+                    x: centerX + radius * Math.cos(angle),
+                    y: centerY + radius * Math.sin(angle),
+                    state: 0, // 0:S, 1:E, 2:I, 3:R
+                    timer: 0,
+                    features: normFeatures[i],
+                    cases: parseFloat(d.total_cases) || 0
+                };
+            });
+
+            edges = [];
+            const k = 4; 
+            
+            nodes.forEach((node, i) => {
+                const dists = nodes.map((other, j) => {
+                    if (i === j) return { idx: j, dist: Infinity };
+                    const d = Math.sqrt(
+                        Math.pow(node.features[0] - other.features[0], 2) + 
+                        Math.pow(node.features[1] - other.features[1], 2)
+                    );
+                    return { idx: j, dist: d };
+                });
+                
+                dists.sort((a, b) => a.dist - b.dist);
+                
+                dists.slice(0, k).forEach(neighbor => {
+                    const exists = edges.some(e => 
+                        (e.source === i && e.target === neighbor.idx) || 
+                        (e.source === neighbor.idx && e.target === i)
+                    );
+                    if (!exists) {
+                        edges.push({
+                            source: i,
+                            target: neighbor.idx,
+                            weight: 1 / (1 + neighbor.dist)
+                        });
+                    }
+                });
+            });
+        }
+
+        function populateCountrySelect(data) {
+            const select = document.getElementById('sourceCountry');
+            select.innerHTML = '<option value="random">🎲 Random</option>';
+            data.forEach((d, i) => {
+                const opt = document.createElement('option');
+                opt.value = i;
+                opt.textContent = d.country;
+                select.appendChild(opt);
+            });
+            select.disabled = false;
+        }
+
+        function initGrid() {
+            grid = [];
+            
+            // Initialize empty grid
+            for(let y=0; y<GRID_SIZE; y++) {
+                let row = [];
+                for(let x=0; x<GRID_SIZE; x++) {
+                    row.push({ x, y, state: 0, timer: 0, susceptibility: 0.1, active: false });
+                }
+                grid.push(row);
+            }
+            
+            if (densityData.length > 0 && mode === 'single') {
+                // Find bounds
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                densityData.forEach(p => {
+                    if (p.x < minX) minX = p.x;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.y > maxY) maxY = p.y;
+                });
+
+                // Map density to grid
+                densityData.forEach(p => {
+                    // Normalize to grid coordinates
+                    // Flip Y because canvas 0 is top
+                    const col = Math.floor(((p.x - minX) / (maxX - minX)) * (GRID_SIZE - 1));
+                    const row = Math.floor(((maxY - p.y) / (maxY - minY)) * (GRID_SIZE - 1));
+                    
+                    if (col >= 0 && col < GRID_SIZE && row >= 0 && row < GRID_SIZE) {
+                        // Accumulate density (Z)
+                        // Base susceptibility + density factor
+                        // Z values seem to be around 0-10 based on preview, maybe higher
+                        let densityFactor = p.z / 10; 
+                        if (densityFactor > 0.9) densityFactor = 0.9;
+                        
+                        grid[row][col].susceptibility = 0.1 + densityFactor; 
+                        grid[row][col].active = true;
+                    }
+                });
+                
+                // Seed infection in high density areas (Only if auto-start desired, else wait for click)
+                // Let's NOT auto seed in this version to allow user to click
+            } else {
+                // Fallback to box
+                for(let y=0; y<GRID_SIZE; y++) {
+                    for(let x=0; x<GRID_SIZE; x++) {
+                        grid[y][x].active = true;
+                        grid[y][x].susceptibility = 0.5;
+                    }
+                }
+            }
+        }
+        
+        function handleCanvasClick(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+            
+            if (mode === 'single') {
+                // Map to grid
+                const cellW = width / GRID_SIZE;
+                const cellH = height / GRID_SIZE;
+                const col = Math.floor(x / cellW);
+                const row = Math.floor(y / cellH);
+                
+                if (col >= 0 && col < GRID_SIZE && row >= 0 && row < GRID_SIZE) {
+                    if (grid[row][col].active && grid[row][col].state === 0) {
+                        grid[row][col].state = 2; // Infect (I)
+                        draw();
+                    }
+                }
+            } else {
+                // Network: find closest node
+                let closest = null;
+                let minD = Infinity;
+                nodes.forEach(n => {
+                    const d = Math.sqrt((n.x - x)**2 + (n.y - y)**2);
+                    if (d < minD) {
+                        minD = d;
+                        closest = n;
+                    }
+                });
+                
+                if (closest && minD < 20) {
+                    closest.state = 2; // Infect (I)
+                    draw();
+                }
+            }
+        }
+
+        // --- Simulation Logic ---
+        function startSimulation() {
+            if (isRunning) return;
+            
+            if (day === 0) {
+                const sourceVal = document.getElementById('sourceCountry').value;
+                let sourceIdx;
+                if (sourceVal === 'random') {
+                    sourceIdx = Math.floor(Math.random() * nodes.length);
+                } else {
+                    sourceIdx = parseInt(sourceVal);
+                }
+
+                if (mode === 'network') {
+                    nodes[sourceIdx].state = 2; // I
+                } else {
+                    // Single Country Mode Setup
+                    // Do NOT call initGrid() here, it wipes the user's clicks!
+                    
+                    // Check if user has already seeded infection
+                    let hasInfection = grid.some(row => row.some(c => c.state === 2));
+                    
+                    // If no manual infection and random selected, seed random
+                    if (!hasInfection && sourceVal === 'random') {
+                        const cx = Math.floor(GRID_SIZE/2);
+                        const cy = Math.floor(GRID_SIZE/2);
+                        grid[cy][cx].state = 2; // I
+                    }
+                }
+            }
+            
+            isRunning = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('sourceCountry').disabled = true;
+            document.getElementById('simMode').disabled = true;
+            
+            loop();
+        }
+
+        function stopSimulation() {
+            isRunning = false;
+            cancelAnimationFrame(animationId);
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+        }
+
+        function resetSimulation() {
+            stopSimulation();
+            day = 0;
+            history = [];
+            
+            // Reset Network
+            nodes.forEach(n => {
+                n.state = 0;
+                n.timer = 0;
+            });
+            
+            // Reset Grid
+            initGrid();
+            
+            // Reset UI
+            document.getElementById('sourceCountry').disabled = false;
+            document.getElementById('simMode').disabled = false;
+            document.getElementById('statsTable').querySelector('tbody').innerHTML = '';
+            
+            updateStats();
+            draw();
+            drawChart();
+        }
+
+        function loop() {
+            if (!isRunning) return;
+            
+            let s=0, e_count=0, i=0, r=0, newCases = 0;
+            
+            // Calculate Rates
+            const gamma = 1 / INF_PERIOD; // Recovery rate
+            const sigma = 1 / LAT_PERIOD; // Progression rate (E->I)
+            const beta = R0 * gamma;      // Transmission rate
+            
+            // Probabilities per step (approximate for discrete time)
+            const p_infect = beta; // Base infection probability per contact
+            const p_progress = sigma;
+            const p_recover = gamma;
+
+            if (mode === 'network') {
+                // Network SEIR
+                const nextStates = nodes.map(n => ({...n}));
+                
+                // Spread
+                edges.forEach(edge => {
+                    const src = nodes[edge.source];
+                    const tgt = nodes[edge.target];
+                    
+                    // Transmission S -> E
+                    if (src.state === 2 && tgt.state === 0) { // I -> S
+                        if (Math.random() < p_infect * edge.weight) nextStates[edge.target].state = 1;
+                    } else if (tgt.state === 2 && src.state === 0) { // I -> S
+                        if (Math.random() < p_infect * edge.weight) nextStates[edge.source].state = 1;
+                    }
+                });
+                
+                // Transitions
+                nodes.forEach((node, idx) => {
+                    const next = nextStates[idx];
+                    
+                    if (node.state === 1) { // E -> I
+                        if (Math.random() < p_progress) {
+                            next.state = 2;
+                            newCases++;
+                        }
+                    } else if (node.state === 2) { // I -> R
+                        if (Math.random() < p_recover) next.state = 3;
+                    }
+                });
+                
+                // Apply updates
+                nodes.forEach((n, idx) => {
+                    n.state = nextStates[idx].state;
+                });
+
+                s = nodes.filter(n => n.state === 0).length;
+                e_count = nodes.filter(n => n.state === 1).length;
+                i = nodes.filter(n => n.state === 2).length;
+                r = nodes.filter(n => n.state === 3).length;
+
+            } else {
+                // Spatial Grid SEIR
+                let nextGrid = JSON.parse(JSON.stringify(grid));
+                
+                for(let y=0; y<GRID_SIZE; y++) {
+                    for(let x=0; x<GRID_SIZE; x++) {
+                        const cell = grid[y][x];
+                        if (!cell.active) continue;
+                        
+                        // S -> E
+                        if (cell.state === 0) {
+                            // Check neighbors for I
+                            const neighbors = [
+                                {dx:0, dy:1}, {dx:0, dy:-1}, {dx:1, dy:0}, {dx:-1, dy:0},
+                                {dx:1, dy:1}, {dx:1, dy:-1}, {dx:-1, dy:1}, {dx:-1, dy:-1}
+                            ];
+                            
+                            let infectedNeighbors = 0;
+                            neighbors.forEach(n => {
+                                const nx = x + n.dx;
+                                const ny = y + n.dy;
+                                if (nx >= 0 && nx < GRID_SIZE && ny >= 0 && ny < GRID_SIZE) {
+                                    if (grid[ny][nx].state === 2) { // Infectious
+                                        infectedNeighbors++;
+                                    }
+                                }
+                            });
+                            
+                            if (infectedNeighbors > 0) {
+                                // Force of infection: beta * (I_neighbors / Total_neighbors) * susceptibility
+                                // Simplified: p_infect * infectedNeighbors * susceptibility
+                                const chance = 1 - Math.pow(1 - (p_infect * cell.susceptibility), infectedNeighbors);
+                                if (Math.random() < chance) {
+                                    nextGrid[y][x].state = 1; // E
+                                }
+                            }
+                        }
+                        // E -> I
+                        else if (cell.state === 1) {
+                            if (Math.random() < p_progress) {
+                                nextGrid[y][x].state = 2; // I
+                                newCases++;
+                            }
+                        }
+                        // I -> R
+                        else if (cell.state === 2) {
+                            if (Math.random() < p_recover) {
+                                nextGrid[y][x].state = 3; // R
+                            }
+                        }
+                    }
+                }
+                
+                grid = nextGrid;
+                
+                // Count stats
+                for(let y=0; y<GRID_SIZE; y++) {
+                    for(let x=0; x<GRID_SIZE; x++) {
+                        if (!grid[y][x].active) continue;
+                        if (grid[y][x].state === 0) s++;
+                        else if (grid[y][x].state === 1) e_count++;
+                        else if (grid[y][x].state === 2) i++;
+                        else r++;
+                    }
+                }
+            }
+
+            day++;
+            history.push({ day, s, e: e_count, i, r });
+            
+            updateStats(s, e_count, i, r);
+            addTableRow(day, s, e_count, i, r, newCases);
+            draw();
+            drawChart();
+            
+            // End condition
+            if (i === 0 && e_count === 0 && day > 0) {
+                stopSimulation();
+                return;
+            }
+
+            setTimeout(() => {
+                animationId = requestAnimationFrame(loop);
+            }, 50); 
+        }
+
+        function updateStats(s, e, i, r) {
+            if (s === undefined) { 
+                s = nodes.length; e = 0; i = 0; r = 0;
+                if (mode === 'single') { 
+                    // Count active cells
+                    s = 0;
+                    grid.forEach(row => row.forEach(c => { if(c.active) s++; }));
+                }
+            }
+            
+            document.getElementById('dayVal').textContent = day;
+            document.getElementById('susVal').textContent = s.toLocaleString();
+            document.getElementById('expVal').textContent = e.toLocaleString();
+            document.getElementById('infVal').textContent = i.toLocaleString();
+            document.getElementById('recCountVal').textContent = r.toLocaleString();
+        }
+
+        function addTableRow(day, s, e, i, r, newCases) {
+            const tbody = document.getElementById('statsTable').querySelector('tbody');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${day}</td>
+                <td>${s.toLocaleString()}</td>
+                <td>${e.toLocaleString()}</td>
+                <td>${i.toLocaleString()}</td>
+                <td>${r.toLocaleString()}</td>
+                <td style="color: ${newCases > 0 ? 'var(--color-error)' : 'inherit'}">+${newCases.toLocaleString()}</td>
+            `;
+            tbody.prepend(row); 
+            if (tbody.children.length > 100) tbody.removeChild(tbody.lastChild);
+        }
+
+        // --- Drawing ---
+        function draw() {
+            ctx.clearRect(0, 0, width, height);
+            
+            if (mode === 'network') {
+                // Draw Network
+                ctx.lineWidth = 1;
+                edges.forEach(edge => {
+                    const s = nodes[edge.source];
+                    const t = nodes[edge.target];
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(s.x, s.y);
+                    ctx.lineTo(t.x, t.y);
+                    
+                    if (s.state === 2 || t.state === 2) { // I
+                        ctx.strokeStyle = 'rgba(192, 21, 47, 0.3)';
+                    } else if (s.state === 1 || t.state === 1) { // E
+                        ctx.strokeStyle = 'rgba(245, 158, 11, 0.3)';
+                    } else {
+                        ctx.strokeStyle = 'rgba(119, 124, 124, 0.1)';
+                    }
+                    ctx.stroke();
+                });
+                
+                nodes.forEach(node => {
+                    ctx.beginPath();
+                    ctx.arc(node.x, node.y, 6, 0, 2 * Math.PI);
+                    
+                    if (node.state === 0) ctx.fillStyle = '#21808d'; // S
+                    else if (node.state === 1) ctx.fillStyle = '#f59e0b'; // E
+                    else if (node.state === 2) ctx.fillStyle = '#c0152f'; // I
+                    else ctx.fillStyle = '#626c71'; // R
+                    
+                    ctx.fill();
+                    ctx.strokeStyle = '#fff';
+                    ctx.stroke();
+                    
+                    if (node.state === 2) {
+                        ctx.fillStyle = '#c0152f';
+                        ctx.font = '10px sans-serif';
+                        ctx.fillText(node.country, node.x + 8, node.y + 3);
+                    }
+                });
+            } else {
+                // Spatial Grid Visualization
+                const cellW = width / GRID_SIZE;
+                const cellH = height / GRID_SIZE;
+                
+                for(let y=0; y<GRID_SIZE; y++) {
+                    for(let x=0; x<GRID_SIZE; x++) {
+                        const cell = grid[y][x];
+                        if (!cell.active && densityData.length > 0) continue; // Skip inactive
+
+                        if (cell.state === 2) { // I
+                            ctx.fillStyle = '#c0152f';
+                            ctx.fillRect(x*cellW, y*cellH, cellW, cellH);
+                        } else if (cell.state === 1) { // E
+                            ctx.fillStyle = '#f59e0b';
+                            ctx.fillRect(x*cellW, y*cellH, cellW, cellH);
+                        } else if (cell.state === 3) { // R
+                            ctx.fillStyle = '#626c71';
+                            ctx.fillRect(x*cellW, y*cellH, cellW, cellH);
+                        } else { // S
+                            // Draw susceptibility as opacity
+                            if (densityData.length > 0) {
+                                ctx.fillStyle = `rgba(33, 128, 141, ${cell.susceptibility})`;
+                                ctx.fillRect(x*cellW, y*cellH, cellW, cellH);
+                            } else {
+                                ctx.strokeStyle = 'rgba(0,0,0,0.02)';
+                                ctx.strokeRect(x*cellW, y*cellH, cellW, cellH);
+                            }
+                        }
+                    }
+                }
+                
+                // Overlay Text
+                ctx.fillStyle = 'rgba(0,0,0,0.5)';
+                ctx.font = '14px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.fillText("Spatial SEIR Model (India Density)", 10, 20);
+            }
+        }
+
+        function drawChart() {
+            const w = chartCanvas.width;
+            const h = chartCanvas.height;
+            chartCtx.clearRect(0, 0, w, h);
+            
+            // Margins
+            const margin = { top: 20, right: 20, bottom: 40, left: 60 };
+            const plotW = w - margin.left - margin.right;
+            const plotH = h - margin.top - margin.bottom;
+            
+            // Draw Axes
+            chartCtx.beginPath();
+            chartCtx.strokeStyle = '#ccc';
+            chartCtx.lineWidth = 1;
+            // Y axis
+            chartCtx.moveTo(margin.left, margin.top);
+            chartCtx.lineTo(margin.left, h - margin.bottom); 
+            // X axis
+            chartCtx.lineTo(w - margin.right, h - margin.bottom); 
+            chartCtx.stroke();
+            
+            // Axis Labels
+            chartCtx.fillStyle = '#666';
+            chartCtx.font = '12px sans-serif';
+            chartCtx.textAlign = 'center';
+            chartCtx.fillText("Time (Days)", margin.left + plotW/2, h - 10);
+            
+            chartCtx.save();
+            chartCtx.translate(15, margin.top + plotH/2);
+            chartCtx.rotate(-Math.PI/2);
+            chartCtx.fillText("Population", 0, 0);
+            chartCtx.restore();
+            
+            if (history.length < 2) return;
+            
+            // Determine Scales
+            // Y Max is total population (or max observed if we want dynamic, but total is better for SEIR)
+            let maxVal = nodes.length;
+            if (mode === 'single') maxVal = GRID_SIZE * GRID_SIZE; // Total cells
+            
+            // If we want to zoom in on current max
+            const currentMax = Math.max(...history.map(h => Math.max(h.s, h.e, h.i, h.r)));
+            // Let's use currentMax for better visibility if it's small, but cap at total
+            // Actually for SEIR, fixed scale (Total Pop) is usually better to see the waves relative to total
+            // But let's stick to the previous dynamic max for now, or maybe just use maxVal if we want fixed.
+            // User asked for values, so let's use the dynamic max from history to keep it zoomed.
+            maxVal = currentMax > 0 ? currentMax : 10;
+
+            const maxDays = history[history.length-1].day;
+            
+            // Draw Y Axis Ticks
+            chartCtx.textAlign = 'right';
+            chartCtx.textBaseline = 'middle';
+            chartCtx.font = '10px sans-serif';
+            const ySteps = 5;
+            for(let i=0; i<=ySteps; i++) {
+                const val = Math.round((maxVal / ySteps) * i);
+                const y = (h - margin.bottom) - (i / ySteps) * plotH;
+                chartCtx.fillText(val.toLocaleString(), margin.left - 5, y);
+                
+                // Grid line
+                chartCtx.beginPath();
+                chartCtx.strokeStyle = 'rgba(0,0,0,0.05)';
+                chartCtx.moveTo(margin.left, y);
+                chartCtx.lineTo(w - margin.right, y);
+                chartCtx.stroke();
+            }
+            
+            // Draw X Axis Ticks
+            chartCtx.textAlign = 'center';
+            chartCtx.textBaseline = 'top';
+            const xSteps = 5; // Target about 5 ticks
+            for(let i=0; i<=xSteps; i++) {
+                // Interpolate day
+                const dayVal = Math.round((maxDays / xSteps) * i);
+                const x = margin.left + (i / xSteps) * plotW;
+                chartCtx.fillText(dayVal, x, h - margin.bottom + 5);
+            }
+
+            // Draw Lines
+            const stepX = plotW / (history.length - 1);
+            
+            function drawLine(key, color) {
+                chartCtx.beginPath();
+                chartCtx.strokeStyle = color;
+                chartCtx.lineWidth = 2;
+                
+                history.forEach((pt, i) => {
+                    const x = margin.left + i * stepX;
+                    const y = (h - margin.bottom) - (pt[key] / maxVal) * plotH;
+                    if (i === 0) chartCtx.moveTo(x, y);
+                    else chartCtx.lineTo(x, y);
+                });
+                chartCtx.stroke();
+            }
+            
+            drawLine('s', '#21808d');
+            drawLine('e', '#f59e0b');
+            drawLine('i', '#c0152f');
+            drawLine('r', '#626c71');
+        }
+
+        init();
+    </script>
+</body>
+</html>

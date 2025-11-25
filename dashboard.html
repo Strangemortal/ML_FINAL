@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graph-based Disease Dynamics ML</title>
+    <style>
+        :root {
+            --color-background: #fcfcf9;
+            --color-surface: #fffffe;
+            --color-text: #13343b;
+            --color-text-secondary: #626c71;
+            --color-primary: #21808d;
+            --color-primary-hover: #1d7480;
+            --color-border: rgba(94, 82, 64, 0.2);
+            --color-success: #21808d;
+            --color-error: #c0152f;
+            --color-warning: #a84b2f;
+            --radius-base: 8px;
+            --radius-lg: 12px;
+            --space-8: 8px;
+            --space-12: 12px;
+            --space-16: 16px;
+            --space-20: 20px;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --color-background: #1f2121;
+                --color-surface: #262828;
+                --color-text: #f5f5f5;
+                --color-text-secondary: rgba(167, 169, 169, 0.7);
+                --color-primary: #32b8c6;
+                --color-primary-hover: #2da6b2;
+                --color-border: rgba(119, 124, 124, 0.3);
+            }
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--color-background);
+            color: var(--color-text);
+            padding: var(--space-20);
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 28px;
+            margin-bottom: var(--space-16);
+            color: var(--color-text);
+        }
+
+        .controls {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+            margin-bottom: var(--space-20);
+        }
+
+        .control-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: var(--space-16);
+            margin-bottom: var(--space-16);
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-8);
+        }
+
+        label {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-text);
+        }
+
+        input, select, button {
+            padding: var(--space-8) var(--space-12);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-base);
+            background: var(--color-surface);
+            color: var(--color-text);
+            font-size: 14px;
+            font-family: inherit;
+        }
+
+        button {
+            background: var(--color-primary);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: var(--color-primary-hover);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .canvas-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: var(--space-20);
+            margin-bottom: var(--space-20);
+        }
+
+        .chart-card {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+        }
+
+        .chart-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: var(--space-16);
+            color: var(--color-text);
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .stats {
+            background: var(--color-surface);
+            padding: var(--space-20);
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--color-border);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: var(--space-16);
+        }
+
+        .stat-card {
+            padding: var(--space-16);
+            background: rgba(33, 128, 141, 0.08);
+            border-radius: var(--radius-base);
+            border: 1px solid var(--color-border);
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--color-text-secondary);
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--color-primary);
+        }
+
+        .loading {
+            text-align: center;
+            padding: var(--space-20);
+            color: var(--color-text-secondary);
+        }
+
+        .error {
+            background: rgba(192, 21, 47, 0.1);
+            color: var(--color-error);
+            padding: var(--space-16);
+            border-radius: var(--radius-base);
+            border: 1px solid var(--color-error);
+            margin-bottom: var(--space-16);
+        }
+
+        @media (max-width: 768px) {
+            .canvas-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.85);
+            color: white;
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.15s ease;
+            z-index: 1000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255,255,255,0.1);
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div id="tooltip" class="tooltip"></div>
+    <div class="container">
+        <h1>🦠 Graph-based Disease Dynamics ML</h1>
+        
+        <div class="controls">
+            <div class="control-group">
+                <div class="form-group">
+                    <label for="dateSelect">Analysis Date</label>
+                    <input type="date" id="dateSelect" value="2021-12-01">
+                </div>
+                <div class="form-group">
+                    <label for="clusterCount">Number of Clusters (3-5)</label>
+                    <input type="number" id="clusterCount" min="3" max="5" value="4">
+                </div>
+                <div class="form-group">
+                    <label for="countryCount">Top N Countries</label>
+                    <input type="number" id="countryCount" min="10" max="100" value="30">
+                </div>
+                <div class="form-group">
+                    <label for="analyzeBtn" style="opacity: 0;">Action</label>
+                    <button id="analyzeBtn">🔍 Analyze Network</button>
+                </div>
+                <div class="form-group">
+                    <label for="simBtn" style="opacity: 0;">Simulation</label>
+                    <button id="simBtn" style="background-color: var(--color-warning);" onclick="window.location.href='simulation.html'">🎮 Live Simulation</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorContainer"></div>
+        <div id="loadingIndicator" class="loading" style="display: none;">Loading data...</div>
+
+        <div class="canvas-container">
+            <div class="chart-card">
+                <div class="chart-title">📊 Network Graph (Country Connections)</div>
+                <canvas id="networkCanvas" width="600" height="600"></canvas>
+            </div>
+            <div class="chart-card">
+                <div class="chart-title">🎯 K-Means Risk Clusters</div>
+                <canvas id="clusterCanvas" width="600" height="600"></canvas>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="chart-title">📈 Analysis Statistics</div>
+            <div class="stats-grid" id="statsContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        let rawData = [];
+        let densityData = [];
+        let networkNodes = [];
+        let clusterPoints = [];
+
+        // Load data on page load
+        async function loadData() {
+            const loadingEl = document.getElementById('loadingIndicator');
+            const errorContainer = document.getElementById('errorContainer');
+            
+            try {
+                loadingEl.style.display = 'block';
+                errorContainer.innerHTML = '';
+                
+                // Load compact.csv
+                let responseCompact;
+                try {
+                    responseCompact = await fetch('data/compact.csv');
+                    if (!responseCompact.ok) throw new Error('Local compact.csv not found');
+                } catch (e) {
+                    console.log('Local compact.csv not found, trying remote...');
+                    responseCompact = await fetch('https://catalog.ourworldindata.org/garden/covid/latest/compact/compact.csv');
+                }
+
+                if (!responseCompact.ok) throw new Error('Failed to load compact.csv');
+                const textCompact = await responseCompact.text();
+                rawData = parseCSV(textCompact);
+
+                // Load density.csv (Local only) - Not needed for global dashboard
+                // try {
+                //     const responseDensity = await fetch('data/density.csv');
+                //     if (responseDensity.ok) {
+                //         const textDensity = await responseDensity.text();
+                //         densityData = parseDensityCSV(textDensity);
+                //         console.log(`Loaded ${densityData.length} density points.`);
+                //     }
+                // } catch (e) {
+                //     console.warn("Could not load density.csv");
+                // }
+                
+                loadingEl.style.display = 'none';
+                
+                // Run initial analysis
+                analyzeNetwork();
+            } catch (error) {
+                loadingEl.style.display = 'none';
+                showError('Failed to load data: ' + error.message + '. Please ensure you are running this via a web server (e.g., python server.py).');
+            }
+        }
+
+        function parseDensityCSV(text) {
+            const lines = text.trim().split('\n');
+            // Skip header X,Y,Z
+            const data = [];
+            for (let i = 1; i < lines.length; i++) {
+                const parts = lines[i].split(',');
+                if (parts.length >= 3) {
+                    data.push({
+                        x: parseFloat(parts[0]),
+                        y: parseFloat(parts[1]),
+                        z: parseFloat(parts[2])
+                    });
+                }
+            }
+            return data;
+        }
+
+        function parseCSV(text) {
+            const lines = text.trim().split('\n');
+            const headers = lines[0].split(',').map(h => h.trim());
+            
+            return lines.slice(1).map(line => {
+                // Handle potential commas in quotes if necessary, but simple split for now as per original code
+                const values = line.split(',');
+                const obj = {};
+                headers.forEach((header, i) => {
+                    obj[header] = values[i]?.trim() || '';
+                });
+                return obj;
+            });
+        }
+
+        function showError(message) {
+            const errorContainer = document.getElementById('errorContainer');
+            errorContainer.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        // K-Means clustering implementation
+        function kMeans(data, k, maxIterations = 100) {
+            if (data.length === 0) return { clusters: [], centroids: [] };
+            
+            // Initialize centroids randomly
+            let centroids = [];
+            const used = new Set();
+            // Safety check if k > data.length
+            k = Math.min(k, data.length);
+            
+            while (centroids.length < k) {
+                const idx = Math.floor(Math.random() * data.length);
+                if (!used.has(idx)) {
+                    centroids.push([...data[idx].features]);
+                    used.add(idx);
+                }
+            }
+
+            let clusters = [];
+            let iterations = 0;
+
+            while (iterations < maxIterations) {
+                // Assign points to nearest centroid
+                clusters = Array(k).fill(0).map(() => []);
+                
+                data.forEach((point, idx) => {
+                    let minDist = Infinity;
+                    let clusterIdx = 0;
+                    
+                    centroids.forEach((centroid, i) => {
+                        const dist = euclideanDistance(point.features, centroid);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            clusterIdx = i;
+                        }
+                    });
+                    
+                    clusters[clusterIdx].push(idx);
+                });
+
+                // Update centroids
+                const newCentroids = centroids.map((_, i) => {
+                    if (clusters[i].length === 0) return centroids[i];
+                    
+                    const dims = data[0].features.length;
+                    const newCentroid = Array(dims).fill(0);
+                    
+                    clusters[i].forEach(idx => {
+                        data[idx].features.forEach((val, d) => {
+                            newCentroid[d] += val;
+                        });
+                    });
+                    
+                    return newCentroid.map(sum => sum / clusters[i].length);
+                });
+
+                // Check convergence
+                const converged = centroids.every((c, i) => 
+                    euclideanDistance(c, newCentroids[i]) < 0.001
+                );
+                
+                centroids = newCentroids;
+                iterations++;
+                
+                if (converged) break;
+            }
+
+            return { clusters, centroids };
+        }
+
+        function euclideanDistance(a, b) {
+            return Math.sqrt(a.reduce((sum, val, i) => sum + Math.pow(val - b[i], 2), 0));
+        }
+
+        function normalizeFeatures(data) {
+            const features = data.map(d => d.features);
+            const dims = features[0].length;
+            
+            const mins = Array(dims).fill(Infinity);
+            const maxs = Array(dims).fill(-Infinity);
+            
+            features.forEach(f => {
+                f.forEach((val, i) => {
+                    mins[i] = Math.min(mins[i], val);
+                    maxs[i] = Math.max(maxs[i], val);
+                });
+            });
+            
+            return data.map(d => ({
+                ...d,
+                features: d.features.map((val, i) => 
+                    maxs[i] - mins[i] === 0 ? 0 : (val - mins[i]) / (maxs[i] - mins[i])
+                )
+            }));
+        }
+
+        function analyzeNetwork() {
+            const date = document.getElementById('dateSelect').value;
+            const k = parseInt(document.getElementById('clusterCount').value);
+            const topN = parseInt(document.getElementById('countryCount').value);
+            
+            if (!rawData.length) {
+                showError('No data loaded yet');
+                return;
+            }
+
+            // Filter data for selected date
+            const dateData = rawData.filter(row => row.date === date && row.country && row.total_cases);
+            
+            if (dateData.length === 0) {
+                showError('No data available for selected date');
+                return;
+            }
+
+            // Prepare features: cases_per_million, deaths_per_million, growth_rate
+            let processedData = dateData.map(row => {
+                const casesPerMillion = parseFloat(row.total_cases_per_million) || 0; // Fixed column name
+                const deathsPerMillion = parseFloat(row.total_deaths_per_million) || 0; // Fixed column name
+                const newCases = parseFloat(row.new_cases_smoothed) || 0;
+                const totalCases = parseFloat(row.total_cases) || 1;
+                const growthRate = (newCases / totalCases) * 100;
+                
+                return {
+                    country: row.country,
+                    cases: parseFloat(row.total_cases) || 0,
+                    deaths: parseFloat(row.total_deaths) || 0,
+                    casesPerMillion,
+                    deathsPerMillion,
+                    growthRate: isFinite(growthRate) ? growthRate : 0,
+                    features: [casesPerMillion, deathsPerMillion, growthRate]
+                };
+            }).filter(d => d.cases > 0);
+
+            // Sort by cases and take top N
+            // Sort by cases and take top N
+            processedData.sort((a, b) => b.cases - a.cases);
+            processedData = processedData.slice(0, topN);
+
+            if (processedData.length < 2) {
+                showError("Need at least 2 countries for network analysis.");
+                return;
+            }
+
+            if (processedData.length < k) {
+                showError(`Not enough countries with data. Found ${processedData.length}, need at least ${k}`);
+                return;
+            }
+
+            // Normalize features
+            const normalized = normalizeFeatures(processedData);
+
+            // Run K-Means
+            const { clusters, centroids } = kMeans(normalized, k);
+
+            // Assign cluster labels
+            const clusterLabels = Array(processedData.length).fill(-1);
+            clusters.forEach((cluster, clusterIdx) => {
+                cluster.forEach(pointIdx => {
+                    clusterLabels[pointIdx] = clusterIdx;
+                });
+            });
+
+            // Draw visualizations
+            drawNetworkGraph(processedData, clusterLabels, k);
+            drawClusterScatter(processedData, clusterLabels, k);
+            updateStats(processedData, clusters, clusterLabels);
+        }
+
+        function drawNetworkGraph(data, labels, k) {
+            const canvas = document.getElementById('networkCanvas');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.clearRect(0, 0, width, height);
+
+            // Color scheme for clusters
+            const colors = ['#c0152f', '#a84b2f', '#21808d', '#32b8c6', '#626c71'];
+
+            // Position nodes in a circle
+            const centerX = width / 2;
+            const centerY = height / 2;
+            const radius = Math.min(width, height) / 2 - 60;
+
+            const positions = data.map((_, i) => {
+                const angle = (i / data.length) * 2 * Math.PI;
+                return {
+                    x: centerX + radius * Math.cos(angle),
+                    y: centerY + radius * Math.sin(angle)
+                };
+            });
+
+            // Draw edges between nodes in same cluster
+            ctx.strokeStyle = 'rgba(119, 124, 124, 0.2)';
+            ctx.lineWidth = 1;
+            data.forEach((d1, i) => {
+                data.forEach((d2, j) => {
+                    if (i < j && labels[i] === labels[j]) {
+                        ctx.beginPath();
+                        ctx.moveTo(positions[i].x, positions[i].y);
+                        ctx.lineTo(positions[j].x, positions[j].y);
+                        ctx.stroke();
+                    }
+                });
+            });
+
+            // Draw nodes
+            const maxCases = Math.max(...data.map(d => d.cases));
+            
+            // Reset nodes for hover detection
+            networkNodes = [];
+
+            data.forEach((d, i) => {
+                const nodeSize = 5 + (d.cases / maxCases) * 15;
+                const color = colors[labels[i] % colors.length];
+
+                // Store for hover
+                networkNodes.push({
+                    x: positions[i].x,
+                    y: positions[i].y,
+                    radius: nodeSize,
+                    data: d,
+                    cluster: labels[i]
+                });
+
+                // Shadow for depth
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.2)';
+                ctx.shadowBlur = 4;
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 2;
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(positions[i].x, positions[i].y, nodeSize, 0, 2 * Math.PI);
+                ctx.fill();
+
+                // Reset shadow
+                ctx.shadowColor = 'transparent';
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetX = 0;
+                ctx.shadowOffsetY = 0;
+
+                // White border for better contrast
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                // Draw country label for larger nodes
+                if (nodeSize > 8) { 
+                    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-text');
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.textAlign = 'center';
+                    // Add background for text readability
+                    ctx.globalAlpha = 0.8;
+                    // ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-surface');
+                    // ctx.fillText(d.country.substring(0, 12), positions[i].x, positions[i].y - nodeSize - 4);
+                    ctx.globalAlpha = 1.0;
+                    
+                    ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-text');
+                    ctx.fillText(d.country.substring(0, 12), positions[i].x, positions[i].y - nodeSize - 6);
+                }
+            });
+
+            // Legend
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'left';
+            for (let i = 0; i < k; i++) {
+                ctx.fillStyle = colors[i];
+                ctx.fillRect(10, 10 + i * 20, 15, 15);
+                ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-text');
+                ctx.fillText(`Cluster ${i + 1}`, 30, 22 + i * 20);
+            }
+        }
+
+        function drawClusterScatter(data, labels, k) {
+            const canvas = document.getElementById('clusterCanvas');
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const colors = ['#c0152f', '#a84b2f', '#21808d', '#32b8c6', '#626c71'];
+
+            // Margins
+            const margin = 60;
+            const plotWidth = width - 2 * margin;
+            const plotHeight = height - 2 * margin;
+
+            // Scales
+            const maxX = Math.max(...data.map(d => d.casesPerMillion)) || 1;
+            const maxY = Math.max(...data.map(d => d.growthRate)) || 1;
+
+            const scaleX = (val) => margin + (val / maxX) * plotWidth;
+            const scaleY = (val) => height - margin - (val / maxY) * plotHeight;
+
+            // Draw axes
+            ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--color-border');
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(margin, height - margin);
+            ctx.lineTo(width - margin, height - margin);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(margin, margin);
+            ctx.lineTo(margin, height - margin);
+            ctx.stroke();
+
+            // Labels
+            ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-text');
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Cases per Million', width / 2, height - 20);
+            
+            ctx.save();
+            ctx.translate(20, height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Growth Rate (%)', 0, 0);
+            ctx.restore();
+
+            // Draw points
+            clusterPoints = [];
+
+            data.forEach((d, i) => {
+                const x = scaleX(d.casesPerMillion);
+                const y = scaleY(d.growthRate);
+                const color = colors[labels[i] % colors.length];
+
+                clusterPoints.push({
+                    x: x,
+                    y: y,
+                    radius: 6,
+                    data: d,
+                    cluster: labels[i]
+                });
+
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(x, y, 6, 0, 2 * Math.PI);
+                ctx.fill();
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+            });
+
+            // Legend
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'left';
+            for (let i = 0; i < k; i++) {
+                ctx.fillStyle = colors[i];
+                ctx.fillRect(width - 100, 10 + i * 20, 15, 15);
+                ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--color-text');
+                ctx.fillText(`Cluster ${i + 1}`, width - 80, 22 + i * 20);
+            }
+        }
+
+        function updateStats(data, clusters, labels) {
+            const container = document.getElementById('statsContainer');
+            
+            // Calculate stats
+            const nodeCount = data.length;
+            
+            let statsHTML = '';
+            
+            if (nodeCount === 1) {
+                const d = data[0];
+                statsHTML = `
+                    <div class="stat-card" style="grid-column: span 2; background: var(--color-surface); border: 2px solid var(--color-primary);">
+                        <div class="stat-label" style="font-size: 14px;">Country</div>
+                        <div class="stat-value">${d.country}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Cases</div>
+                        <div class="stat-value">${d.cases.toLocaleString()}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Total Deaths</div>
+                        <div class="stat-value">${d.deaths.toLocaleString()}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Cases per Million</div>
+                        <div class="stat-value">${d.casesPerMillion.toLocaleString()}</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-label">Growth Rate</div>
+                        <div class="stat-value" style="color: ${d.growthRate > 1 ? 'var(--color-error)' : 'var(--color-success)'}">${d.growthRate.toFixed(2)}%</div>
+                    </div>
+                `;
+                container.innerHTML = statsHTML;
+                return;
+            }
+
+            const edgeCount = calculateEdgeCount(labels);
+            
+            statsHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Total Nodes</div>
+                    <div class="stat-value">${nodeCount}</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Network Edges</div>
+                    <div class="stat-value">${edgeCount}</div>
+                </div>
+            `;
+
+            // Stats per cluster
+            clusters.forEach((cluster, idx) => {
+                if (cluster.length > 0) {
+                    const clusterData = cluster.map(i => data[i]);
+                    const avgCases = clusterData.reduce((sum, d) => sum + d.casesPerMillion, 0) / clusterData.length;
+                    
+                    statsHTML += `
+                        <div class="stat-card">
+                            <div class="stat-label">Cluster ${idx + 1} (${cluster.length} countries)</div>
+                            <div class="stat-value">${Math.round(avgCases).toLocaleString()}</div>
+                            <div class="stat-label">Avg Cases/Million</div>
+                        </div>
+                    `;
+                }
+            });
+
+            container.innerHTML = statsHTML;
+        }
+
+        function calculateEdgeCount(labels) {
+            let count = 0;
+            for (let i = 0; i < labels.length; i++) {
+                for (let j = i + 1; j < labels.length; j++) {
+                    if (labels[i] === labels[j]) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        // Event listeners
+        document.getElementById('analyzeBtn').addEventListener('click', analyzeNetwork);
+
+        // Hover Interaction
+        const tooltip = document.getElementById('tooltip');
+        
+        function handleHover(event, nodes, canvas) {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const mouseY = event.clientY - rect.top;
+            
+            let hovered = null;
+            // Reverse iterate to check top-most items first
+            for (let i = nodes.length - 1; i >= 0; i--) {
+                const node = nodes[i];
+                const dist = Math.sqrt(Math.pow(mouseX - node.x, 2) + Math.pow(mouseY - node.y, 2));
+                if (dist < node.radius + 4) { // +4 tolerance
+                    hovered = node;
+                    break;
+                }
+            }
+            
+            if (hovered) {
+                tooltip.style.opacity = 1;
+                // Position tooltip near mouse but ensure it doesn't go off screen
+                tooltip.style.left = (event.pageX + 15) + 'px';
+                tooltip.style.top = (event.pageY + 15) + 'px';
+                
+                tooltip.innerHTML = `
+                    <div style="font-weight: 600; margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 4px;">
+                        ${hovered.data.country}
+                    </div>
+                    <div style="display: grid; grid-template-columns: auto auto; gap: 4px 12px;">
+                        <span style="color: rgba(255,255,255,0.7);">Cluster:</span> <span>${hovered.cluster + 1}</span>
+                        <span style="color: rgba(255,255,255,0.7);">Total Cases:</span> <span>${hovered.data.cases.toLocaleString()}</span>
+                        <span style="color: rgba(255,255,255,0.7);">Cases/1M:</span> <span>${hovered.data.casesPerMillion.toFixed(0)}</span>
+                        <span style="color: rgba(255,255,255,0.7);">Growth Rate:</span> <span>${hovered.data.growthRate.toFixed(2)}%</span>
+                    </div>
+                `;
+                canvas.style.cursor = 'pointer';
+            } else {
+                tooltip.style.opacity = 0;
+                canvas.style.cursor = 'default';
+            }
+        }
+
+        const netCanvas = document.getElementById('networkCanvas');
+        netCanvas.addEventListener('mousemove', (e) => handleHover(e, networkNodes, netCanvas));
+        netCanvas.addEventListener('mouseout', () => { tooltip.style.opacity = 0; });
+        
+        const clusterCanvas = document.getElementById('clusterCanvas');
+        clusterCanvas.addEventListener('mousemove', (e) => handleHover(e, clusterPoints, clusterCanvas));
+        clusterCanvas.addEventListener('mouseout', () => { tooltip.style.opacity = 0; });
+
+        // Load data on startup
+        loadData();
+    </script>
+</body>
+</html>
